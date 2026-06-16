@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Expense Tracker</title>
+    <style>
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #fdf6f0;
+            margin: 50px;
+        }
+
+        .container {
+            background: #ffffff;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
+            max-width: 900px;
+            margin: auto;
+            animation: fadeIn 0.8s ease-out;
+        }
+
+        h1 { color: #5d5d5d; text-align: center; font-weight: 300; margin-top: 10px; }
+
+        .profile-section { text-align: center; margin-bottom: 20px; }
+        .profile-img {
+            width: 100px; height: 100px; border-radius: 50%;
+            border: 3px solid #b8e0d2; object-fit: cover;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+
+        .upload-label {
+            display: inline-block; margin-top: 8px; background: #88b0a5;
+            color: white; padding: 5px 15px; border-radius: 20px;
+            font-size: 0.75rem; cursor: pointer; transition: 0.3s;
+        }
+
+        .analytics-btn {
+            position: fixed; top: 20px; right: 20px;
+            background-color: #b8e0d2; color: #4a7c6d;
+            padding: 12px 25px; border: none; border-radius: 50px;
+            cursor: pointer; font-weight: bold; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+            transition: transform 0.2s, background-color 0.3s; z-index: 1000;
+        }
+        .analytics-btn:hover { transform: scale(1.05); background-color: #a8d5c5; }
+
+        /* Modal Popup Styles */
+        .modal {
+            display: none; position: fixed; z-index: 2000;
+            left: 0; top: 0; width: 100%; height: 100%;
+            background-color: rgba(0,0,0,0.5); animation: fadeIn 0.3s;
+        }
+        .modal-content {
+            background-color: #fff; margin: 10% auto; padding: 30px;
+            border-radius: 20px; width: 85%; max-width: 450px;
+            position: relative; text-align: center; box-shadow: 0 15px 30px rgba(0,0,0,0.2);
+        }
+        .close-btn { position: absolute; right: 20px; top: 15px; font-size: 28px; cursor: pointer; color: #aaa; }
+        .close-btn:hover { color: #f2a6a6; }
+
+        /* ഫോം & ടേബിൾ സ്റ്റൈൽ */
+        .add-form { display: flex; gap: 10px; margin-bottom: 30px; justify-content: center; flex-wrap: wrap; }
+        input, select { padding: 12px; border: 1px solid #e0e0e0; border-radius: 12px; background-color: #fafafa; }
+        button.add-btn { padding: 12px 25px; background-color: #b8e0d2; color: #4a7c6d; border: none; border-radius: 12px; cursor: pointer; font-weight: bold; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th { background-color: #d6e2e9; color: #5d7a8c; padding: 15px; text-align: left; border-radius: 10px 10px 0 0; }
+        td { padding: 15px; border-bottom: 1px solid #f0f0f0; color: #777; }
+        .total-box { font-size: 1.4rem; font-weight: bold; text-align: right; color: #88b0a5; margin-top: 20px; }
+
+        .currency-box { background: #f9fdfc; padding: 20px; border-radius: 15px; margin-bottom: 25px; border: 1px dashed #b8e0d2; text-align: center; }
+        .footer-links { text-align: center; margin-top: 30px; border-top: 1px solid #eee; padding-top: 20px; }
+        .footer-links a { color: #88b0a5; text-decoration: none; font-size: 0.9rem; margin: 0 10px; font-weight: bold; }
+    </style>
+</head>
+
+<body>
+    <a href="{{ url_for('logout') }}" style="float: right; margin: 20px; color: #f2a6a6; text-decoration: none; font-weight: bold;">Logout 🚪</a>
+    
+    <button class="analytics-btn" onclick="openAnalytics()">📊 Show Analytics</button>
+
+    <div class="container">
+        <div class="profile-section">
+            <img src="{{ url_for('static', filename='profile_pics/user_profile.jpg') }}" 
+                 class="profile-img"
+                 onerror="this.src='https://cdn-icons-png.flaticon.com/512/3135/3135715.png'">
+            <br>
+            <form action="/upload_profile" method="POST" enctype="multipart/form-data" id="profileForm">
+                <label for="file-upload" class="upload-label">Change Photo</label>
+                <input id="file-upload" type="file" name="profile_pix" onchange="document.getElementById('profileForm').submit()" style="display:none;">
+            </form>
+        </div>
+
+        <h1>Smart Expense Tracker</h1>
+
+        <div class="currency-box">
+            <h4 style="margin-top: 0; color: #4a7c6d;">💱 Quick Currency Converter</h4>
+            <div style="display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap;">
+                <input type="number" id="amountInput" placeholder="Amount in ₹" style="width: 130px;">
+                <select id="currencySelect">
+                    <option value="USD">🇺🇸 USD</option>
+                    <option value="SAR">🇸🇦 SAR</option>
+                    <option value="AED">🇦🇪 AED</option>
+                    <option value="EUR">🇪🇺 EUR</option>
+                </select>
+                <button onclick="convertCurrency()" class="add-btn">Convert</button>
+            </div>
+            <p id="convertResult" style="margin-top: 15px; font-weight: bold; color: #5d7a8c;"></p>
+        </div>
+
+        <form action="/add" method="POST" class="add-form">
+            <input type="text" name="item" placeholder="Item Name" required>
+            <input type="number" step="0.01" name="amount" placeholder="Amount (₹)" required>
+            <select name="category" required>
+                <option value="" disabled selected>Select Category</option>
+                <option value="Food">🍔 Food</option>
+                <option value="Travel">🚗 Travel</option>
+                <option value="Shopping">🛍️ Shopping</option>
+                <option value="Bills">🧾 Bills</option>
+                <option value="Other">✨ Other</option>
+            </select>
+            <button type="submit" class="add-btn">Add Item</button>
+        </form>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Item</th>
+                    <th>Category</th>
+                    <th>Amount</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for expense in expenses %}
+                <tr style="animation: fadeIn 0.5s ease-out;">
+                    <td>{{ expense.item }}</td>
+                    <td>{{ expense.category }}</td>
+                    <td>₹{{ expense.amount }}</td>
+                    <td><a href="/delete/{{ expense.id }}" style="color: #f2a6a6; text-decoration: none;">Delete</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <div class="total-box">Total Spent: ₹{{ total }}</div>
+
+        <div class="footer-links">
+            <a href="/reset_password">🔑 Reset Password</a>
+        </div>
+    </div>
+
+    <div id="analyticsModal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeAnalytics()">&times;</span>
+            <h2 style="color: #4a7c6d; margin-bottom: 5px;">📊 Monthly Report</h2>
+            <p style="color: #88b0a5; font-size: 0.9rem; margin-bottom: 20px;">Expense Summary</p>
+            <hr style="border: 0; border-top: 1px solid #eee; margin-bottom: 20px;">
+            
+            <div id="analyticsBody">
+                <p style="font-size: 1.1rem; color: #5d5d5d;">Total Spent This Month:</p>
+                <h1 style="color: #88b0a5; margin: 10px 0;">₹{{ total }}</h1>
+                <p style="color: #777;">You have added <b>{{ expenses|length }}</b> items to your tracker.</p>
+            </div>
+
+            <button class="add-btn" style="margin-top: 25px; width: 100%;" onclick="closeAnalytics()">Got it!</button>
+        </div>
+    </div>
+
+    <script>
+        // Modal തുറക്കാനുള്ള ഫങ്ക്ഷൻ
+        function openAnalytics() {
+            document.getElementById("analyticsModal").style.display = "block";
+        }
+
+        // Modal അടയ്ക്കാനുള്ള ഫങ്ക്ഷൻ
+        function closeAnalytics() {
+            document.getElementById("analyticsModal").style.display = "none";
+        }
+
+        // ബോക്സിന് പുറത്ത് ക്ലിക്ക് ചെയ്താൽ അടയ്ക്കാൻ
+        window.onclick = function(event) {
+            let modal = document.getElementById("analyticsModal");
+            if (event.target == modal) {
+                modal.style.display = "none";
+            }
+        }
+
+        async function convertCurrency() {
+            const amount = document.getElementById('amountInput').value;
+            const currency = document.getElementById('currencySelect').value;
+            const resultText = document.getElementById('convertResult');
+
+            if (amount === '' || amount <= 0) {
+                resultText.innerText = "Please enter a valid amount.";
+                resultText.style.color = "red";
+                return;
+            }
+
+            resultText.innerText = "Fetching exchange rates...";
+            resultText.style.color = "#5d7a8c";
+
+            try {
+                const response = await fetch(`https://api.exchangerate-api.com/v4/latest/INR`);
+                const data = await response.json();
+                const rate = data.rates[currency];
+                const convertedAmount = (amount * rate).toFixed(2);
+                resultText.innerHTML = `₹${amount} INR = <span style="color: #e67e22; font-size: 1.2rem;">${convertedAmount} ${currency}</span>`;
+            } catch (error) {
+                resultText.innerText = "Error! Could not connect to API.";
+                resultText.style.color = "red";
+            }
+        }
+    </script>
+</body>
+</html>
